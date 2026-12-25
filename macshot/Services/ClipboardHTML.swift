@@ -7,12 +7,15 @@ enum ClipboardHTML {
     nonisolated static let maximumInputBytes = 2 * 1024 * 1024
 
     nonisolated static func sanitized(_ data: Data, maximumCharacters: Int) -> Data {
+        // Tidy HTML can ignore HTML5 <meta charset> and decode UTF-8 as Latin-1.
+        // Declare the encoding of our normalized bytes before it parses any text.
+        let encodingHint = #"<meta http-equiv="Content-Type" content="text/html; charset=utf-8">"#
         guard !data.isEmpty, data.count <= maximumInputBytes, maximumCharacters > 0,
               let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16)
                 ?? String(data: data, encoding: .isoLatin1),
               // Clipboard formatting never needs custom entity declarations.
               text.range(of: "<!ENTITY", options: .caseInsensitive) == nil,
-              let document = try? XMLDocument(data: Data(text.utf8),
+              let document = try? XMLDocument(data: Data((encodingHint + text).utf8),
                 options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever]),
               let root = document.rootElement() else { return Data() }
         var remaining = maximumCharacters
